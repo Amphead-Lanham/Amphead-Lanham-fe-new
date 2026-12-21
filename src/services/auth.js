@@ -18,4 +18,4 @@ export const postLogin = (email, password) =>
   });
 
 export const getVerify = () =>
-  get('/verify&cookiePlease=true');
+  get('/verify&cookiePlease=true?client=amphead');

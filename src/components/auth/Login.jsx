@@ -6,13 +6,15 @@ import styles from './auth.css';
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [error, setError] = useState(null);
   const login = useLogin();
   const history = useHistory();
   const user = useCurrentUser();
 
   const handleSubmit = async(e) => {
     e.preventDefault();
-    await login(email, password);
+    setError(null);
+    setError(await login(email, password));
   };
     
   useEffect(() => {
@@ -39,6 +41,7 @@ const Login = () => {
           onChange={({ target }) => setPassword(target.value)}
           className={styles.formEl}
         />
+        {error && <p role="alert">{error}</p>}
         <button className={styles.button}>Login</button>
       </form>
     </div>

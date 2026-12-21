@@ -34,13 +34,14 @@ const UpdateAnnouncement = () => {
     if(target.name === 'body') setBody(target.value);
   };
 
-  const handleSubmit = e => {
+  const handleSubmit = async e => {
     e.preventDefault();
-    dispatch(changeAnnouncement(id, {
+    const ok = await dispatch(changeAnnouncement(id, {
       side,
       title,
       body
     }));
+    if(!ok) return;
     setSide('');
     setTitle('');
     setBody('');

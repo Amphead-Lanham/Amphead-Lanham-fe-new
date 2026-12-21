@@ -20,13 +20,14 @@ const CreateAnnouncement = () => {
 
   const depCheck = JSON.stringify(announcements);
 
-  const handleSubmit = e => {
+  const handleSubmit = async e => {
     e.preventDefault();
-    dispatch(createAnnouncement({
+    const ok = await dispatch(createAnnouncement({
       side,
       title,
       body
     }));
+    if(!ok) return;
     setSide('');
     setTitle('');
     setBody('');
