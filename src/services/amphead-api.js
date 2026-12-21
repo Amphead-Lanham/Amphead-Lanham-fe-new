@@ -25,45 +25,38 @@ export const getAnnouncementById = async(id) => {
   };
 };
 
-export const deleteAnnouncement = async(id) => {
-  const res = await fetch(`${url}/${id}`, {
-    method: 'DELETE'
+export const UNAUTHORIZED_EVENT = 'amphead:unauthorized';
+
+// Announcement writes require an amphead login. The session cookie is
+// httpOnly and set by the auth API, so it must be sent with the request.
+const authedWrite = async(path, method, body) => {
+  const res = await fetch(`${url}${path}`, {
+    method,
+    credentials: 'include',
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined
   });
-  const json = await res.json();
-  if(!res.ok) throw json;
+
+  const json = await res.json().catch(() => ({}));
+
+  if(!res.ok) {
+    if(res.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+    throw {
+      status: res.status,
+      message: json.message || `Request failed (${res.status})`
+    };
+  }
 
   return json;
 };
 
-export const postAnnouncement = async(announcement) => {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(announcement)
-  });
+export const deleteAnnouncement = id => authedWrite(`/${id}`, 'DELETE');
 
-  const json = await res.json();
-  if(!res.ok) throw json;
+export const postAnnouncement = announcement =>
+  authedWrite('', 'POST', announcement);
 
-  return json;
-};
-
-export const updateAnnouncement = async(id, announcement) => {
-  const res = await fetch(`${url}/${id}`, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify(announcement)
-  });
-
-  const json = await res.json();
-  if(!res.ok) throw json;
-
-  return json;
-};
+export const updateAnnouncement = (id, announcement) =>
+  authedWrite(`/${id}`, 'PUT', announcement);
 
 export const sendMessage = async(message) => {
   const res = await fetch(emailUrl, {
