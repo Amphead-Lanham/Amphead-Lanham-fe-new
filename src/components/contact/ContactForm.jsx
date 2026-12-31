@@ -1,64 +1,86 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
 import { sendMessage } from '../../services/amphead-api';
 import styles from './ContactForm.css';
 import PropTypes from 'prop-types';
-import { TextField, Button } from '@mui/material';
-import { notify } from '../../actions/notificationActions';
+import { Alert, TextField, Button } from '@mui/material';
+
+const MAX_NAME_LENGTH = 100;
+const MAX_MESSAGE_LENGTH = 5000;
+// a single address like name@example.com
+const EMAIL_PATTERN = /^[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]+)+$/;
+const DEFAULT_ERROR =
+  'Sorry, your message could not be sent. Please try again later.';
+
+const getValidationError = ({ name, senderEmail, message }) => {
+  if(!name || !senderEmail || !message) {
+    return 'Please fill out all form fields';
+  }
+  if(name.length > MAX_NAME_LENGTH) {
+    return `Please keep your name to ${MAX_NAME_LENGTH} characters or fewer`;
+  }
+  if(!EMAIL_PATTERN.test(senderEmail)) {
+    return 'Please enter a valid email address, like name@example.com';
+  }
+  if(message.length > MAX_MESSAGE_LENGTH) {
+    return `Your message is ${message.length} characters long. ` +
+      `Please shorten it to ${MAX_MESSAGE_LENGTH} or fewer.`;
+  }
+  return null;
+};
 
 const ContactForm = ({ side, formId, handleClosePopup }) => {
   const [name, setName] = useState('');
   const [senderEmail, setSenderEmail] = useState('');
   const [message, setMessage] = useState('');
   const [messageSent, setMessageSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState(null);
   const checkBoxRef = useRef();
   const history = useHistory();
-  const dispatch = useDispatch();
-  const receiver = process.env.EMAIL_RECEIVER;
   const clientName = 'amphead.org';
   const flag = `this message was sent from the ${side} contact form.`;
 
-  const checkAllFields = () => {
-    if(name.length 
-      && senderEmail.length 
-      && message.length) {
-      return true;
-    } else {
-      return false;
-    }
-  };
+  // Leave the thank-you message up for a moment before closing. Navigating
+  // sooner would unmount the form on the detail pages and hide the message.
+  useEffect(() => {
+    if(!messageSent) return;
 
-  const handleSubmit = e => {
+    const timer = setTimeout(() => {
+      setMessageSent(false);
+      handleClosePopup?.();
+      history.push(side === 'amphead' ? '/' : '/lanham');
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [messageSent]);
+
+  const handleSubmit = async e => {
     e.preventDefault();
-    if(checkAllFields()) {
-      sendMessage({
-        name,
-        senderEmail,
-        message,
-        flag,
-        receiver,
-        clientName
-      });
+    if(sending) return;
+
+    const fields = {
+      name: name.trim(),
+      senderEmail: senderEmail.trim(),
+      message: message.trim()
+    };
+
+    const validationError = getValidationError(fields);
+    setError(validationError);
+    if(validationError) return;
+
+    setSending(true);
+    try {
+      await sendMessage({ ...fields, flag, clientName });
       setName('');
       setSenderEmail('');
       setMessage('');
       setMessageSent(true);
-  
-      (side === 'amphead')
-        ? history.push('/')
-        : history.push('/lanham');
-
-      setTimeout(() => {
-        handleClosePopup();
-      }, 3000);
-
-    } else {
-      dispatch(notify({
-        type: 'warning',
-        message: 'Please fill out all form fields'
-      })
-      );
+    } catch(err) {
+      // API errors look like { error: '...' }; network errors do not
+      setError(typeof err?.error === 'string' ? err.error : DEFAULT_ERROR);
+    } finally {
+      setSending(false);
     }
   };
 
@@ -101,6 +123,7 @@ const ContactForm = ({ side, formId, handleClosePopup }) => {
             variant="filled"
             color="zomp"
             onChange={handleChange}
+            disabled={sending}
           />
         </div>
         <div className={styles.inputWrapper}>
@@ -113,6 +136,7 @@ const ContactForm = ({ side, formId, handleClosePopup }) => {
             variant="filled"
             color="zomp"
             onChange={handleChange}
+            disabled={sending}
           />
         </div>
         <div className={styles.inputWrapper}>
@@ -126,16 +150,23 @@ const ContactForm = ({ side, formId, handleClosePopup }) => {
             variant="filled"
             color="zomp"
             onChange={handleChange}
+            disabled={sending}
             rows={4}
           />
         </div>
+        {error &&
+        <div className={styles.inputWrapper}>
+          <Alert severity={'error'}>{error}</Alert>
+        </div>
+        }
         <div className={styles.buttonWrapper}>
           <Button
             variant={'contained'}
             color={'secondary'}
             onClick={handleSubmit}
+            disabled={sending}
           >
-          Submit
+            {sending ? 'Sending...' : 'Submit'}
           </Button>
         </div>
       </form>
@@ -147,7 +178,7 @@ const ContactForm = ({ side, formId, handleClosePopup }) => {
 ContactForm.propTypes = {
   side: PropTypes.string.isRequired,
   formId: PropTypes.string.isRequired,
-  handleClosePopup: PropTypes.func.isRequired
+  handleClosePopup: PropTypes.func
 };
 
 export default ContactForm;
